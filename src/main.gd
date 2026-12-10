@@ -62,6 +62,7 @@ func _ready() -> void:
 		GameNight.paused.connect(func(_s): phase = "paused")
 		GameNight.disposed.connect(_on_disposed)
 		GameNight.players_updated.connect(_on_players_updated)
+		GameNight.player_left.connect(_on_player_left)
 		GameNight.companion_message.connect(_on_phone_message)
 		GameNight.companion_presence.connect(_on_phone_presence)
 	else:
@@ -172,6 +173,9 @@ func _on_prepared(session_id: String, seats: Array, players: Array) -> void:
 	roster = _roster_from(seats, players)
 	_new_game()
 	phase = "ready"
+	# Leavers become bots (_on_player_left), so the host never restarts the
+	# island for them; newcomers join on the next island.
+	GameNight.notify_participation(session_id, false)
 	GameNight.notify_ready(session_id)
 
 
@@ -188,6 +192,17 @@ func _on_players_updated(players: Array) -> void:
 				p.name = new_name
 	if state != null:
 		hud.bind(state, self) # rebuilds the name rows only
+		_broadcast()
+
+
+## Someone left the party mid-game: a bot plays their colour from here on,
+## with their name, roads and points. The island keeps going.
+func _on_player_left(_seat_index: int, player_id: String) -> void:
+	for p in roster + (state.players if state != null else []):
+		if str(p.get("id", "")) == player_id:
+			p.bot = true
+	if state != null:
+		hud.bind(state, self)
 		_broadcast()
 
 

@@ -71,6 +71,14 @@ def run(godot: str, pack: str = "") -> None:
         assert owners == {1, 2, 3}, owners
         print("ok: moves from the phone, bots play their seats")
 
+        assert any(m.get("type") == "participation" for m in host.messages), "declares participation"
+        host.send({"type": "party_updated", "session": "s1", "seats": [seats[1]], "players": [], "presence": []})
+        view = host.expect("companion_message",
+                           lambda m: m["data"].get("t") == "view"
+                           and sum(1 for v in m["data"]["verts"] if v.get("owner") == 1) >= 2)["data"]
+        assert view["you"]["name"] == "Joep", "the leaver keeps their name and colour"
+        print("ok: a player who leaves mid-game becomes a bot, the island goes on")
+
         host.pause()
         host.resume()
         host.dispose()
